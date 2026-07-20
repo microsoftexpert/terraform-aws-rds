@@ -37,19 +37,19 @@ Whether it's a star, a professional connection, or a coffee, every gesture helps
 
 ## 🗺️ Where this fits in the family
 
-`tf-mod-aws-rds` is a **consumer** of the networking, KMS, and IAM foundations, and a **producer** for Secrets Manager, RDS Proxy, Route 53, and Backup.
+`terraform-aws-rds` is a **consumer** of the networking, KMS, and IAM foundations, and a **producer** for Secrets Manager, RDS Proxy, Route 53, and Backup.
 
 ```mermaid
 flowchart LR
- vpc[tf-mod-aws-vpc]
- sg[tf-mod-aws-security-group]
- kms[tf-mod-aws-kms]
- iam[tf-mod-aws-iam-role]
- sm[tf-mod-aws-secrets-manager]
- rds[tf-mod-aws-rds]
- proxy[tf-mod-aws-rds-proxy]
- r53[tf-mod-aws-route53-zone]
- bkp[tf-mod-aws-backup]
+ vpc[terraform-aws-vpc]
+ sg[terraform-aws-security-group]
+ kms[terraform-aws-kms]
+ iam[terraform-aws-iam-role]
+ sm[terraform-aws-secrets-manager]
+ rds[terraform-aws-rds]
+ proxy[terraform-aws-rds-proxy]
+ r53[terraform-aws-route53-zone]
+ bkp[terraform-aws-backup]
 
  vpc -->|subnet_ids| rds
  sg -->|vpc_security_group_ids| rds
@@ -73,7 +73,7 @@ One keystone plus up to five satellites, each guarded so it materializes only wh
 
 ```mermaid
 flowchart TB
- subgraph mod[tf-mod-aws-rds]
+ subgraph mod[terraform-aws-rds]
  direction TB
  inst["aws_db_instance.this<br/>(keystone)"]
  sng["aws_db_subnet_group.this<br/>(>= 2 AZs)"]
@@ -105,7 +105,7 @@ flowchart TB
 - **aws** `>= 6.0, < 7.0` — validated against the v6.x GA line
 - No `provider {}` block inside the module — it inherits the caller's configured `aws` provider (see **Region / provider wiring** in `providers.tf`).
 
-> ℹ️ This module targets **non-Aurora** engines only. Aurora is `aws_rds_cluster` — use **`tf-mod-aws-rds-aurora`**. The `engine` variable rejects any `aurora*` value at plan time.
+> ℹ️ This module targets **non-Aurora** engines only. Aurora is `aws_rds_cluster` — use **`terraform-aws-rds-aurora`**. The `engine` variable rejects any `aurora*` value at plan time.
 
 ---
 
@@ -136,7 +136,7 @@ The Terraform identity (profile / SSO / OIDC role) needs the following, scoped l
 - **Service-linked role** — `AWSServiceRoleForRDS` is auto-created on first RDS use in the account (`iam:CreateServiceLinkedRole`).
 - **Enhanced-monitoring role** — when `monitoring_interval > 0`, an IAM role trusting `monitoring.rds.amazonaws.com` with the AWS-managed `AmazonRDSEnhancedMonitoringRole` policy is required. The module creates it by default, or accepts a shared `monitoring_role_arn`.
 - **Subnet group** — `subnet_ids` must reference subnets spanning **at least two Availability Zones** in the target VPC. Use **private** subnets for the secure baseline.
-- **CMK (optional)** — for customer-managed encryption of storage, Performance Insights, and the managed master secret, a KMS key must already exist (wire `kms_key_arn` from `tf-mod-aws-kms`) and its **key policy must allow RDS** to use it (`kms:DescribeKey`, `kms:CreateGrant`).
+- **CMK (optional)** — for customer-managed encryption of storage, Performance Insights, and the managed master secret, a KMS key must already exist (wire `kms_key_arn` from `terraform-aws-kms`) and its **key policy must allow RDS** to use it (`kms:DescribeKey`, `kms:CreateGrant`).
 - **Engine / version / class availability** — the `engine` + `engine_version` + `instance_class` combination must be offered in the target Region. SQL Server / Oracle may require a matching option group, `license_model`, and `major_engine_version`.
 - **Quotas** — default soft limit of **40 DB instances per Region** (raisable via Service Quotas).
 - **No `us-east-1` constraint** — RDS is a regional service with no global-resource gotcha. The Region is whatever provider the caller passes into the `aws` slot.
@@ -163,7 +163,7 @@ Smallest working call for a private, encrypted PostgreSQL instance, wiring upstr
 
 ```hcl
 module "rds" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-rds?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-rds?ref=v1.0.0"
 
   identifier     = "core-pg"
   engine         = "postgres"
@@ -196,25 +196,25 @@ module "rds" {
 
 | Input | Type | Source module |
 |---|---|---|
-| `subnet_ids` | `list(string)` | `tf-mod-aws-vpc` |
-| `vpc_security_group_ids` | `list(string)` | `tf-mod-aws-security-group` |
-| `kms_key_arn` | `string` (KMS key ARN) | `tf-mod-aws-kms` |
-| `monitoring_role_arn` | `string` (IAM role ARN, optional) | `tf-mod-aws-iam-role` |
-| `instance_role_associations[*].role_arn` | `string` (IAM role ARN) | `tf-mod-aws-iam-role` |
+| `subnet_ids` | `list(string)` | `terraform-aws-vpc` |
+| `vpc_security_group_ids` | `list(string)` | `terraform-aws-security-group` |
+| `kms_key_arn` | `string` (KMS key ARN) | `terraform-aws-kms` |
+| `monitoring_role_arn` | `string` (IAM role ARN, optional) | `terraform-aws-iam-role` |
+| `instance_role_associations[*].role_arn` | `string` (IAM role ARN) | `terraform-aws-iam-role` |
 
 **Emits** (primary outputs `id` + `arn`):
 
 | Output | Description | Consumed by |
 |---|---|---|
 | `id` | DB instance id (identifier) | references, monitoring |
-| `arn` | DB instance ARN — cross-resource reference type | `tf-mod-aws-iam-policy`, `tf-mod-aws-backup`, Secrets Manager rotation |
+| `arn` | DB instance ARN — cross-resource reference type | `terraform-aws-iam-policy`, `terraform-aws-backup`, Secrets Manager rotation |
 | `identifier` | DB instance identifier | CLI / console references |
-| `endpoint` | Connection endpoint (`host:port`) | application config, `tf-mod-aws-rds-proxy` |
-| `address` | DNS hostname (no port) | Route 53 alias target (`tf-mod-aws-route53-zone`) |
+| `endpoint` | Connection endpoint (`host:port`) | application config, `terraform-aws-rds-proxy` |
+| `address` | DNS hostname (no port) | Route 53 alias target (`terraform-aws-route53-zone`) |
 | `port` | DB port | application config, security-group rules |
 | `hosted_zone_id` | Canonical Route 53 zone id of the endpoint | alias records |
 | `resource_id` | Region-unique immutable id (`db-…`) | IAM DB-auth policies (`rds-db:connect`) |
-| `master_user_secret_arn` / `master_user_secret` | RDS-managed master secret (ARN / object) | `tf-mod-aws-secrets-manager` consumers, `tf-mod-aws-rds-proxy` |
+| `master_user_secret_arn` / `master_user_secret` | RDS-managed master secret (ARN / object) | `terraform-aws-secrets-manager` consumers, `terraform-aws-rds-proxy` |
 | `db_subnet_group_name` / `db_subnet_group_arn` | Subnet group (name / ARN) | sibling DB modules |
 | `parameter_group_name` / `parameter_group_arn` | Parameter group | references |
 | `option_group_name` / `option_group_arn` | Option group | references |
@@ -231,7 +231,7 @@ module "rds" {
 
 ```hcl
 module "rds" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-rds?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-rds?ref=v1.0.0"
 
   identifier             = "app-pg"
   engine                 = "postgres"
@@ -254,7 +254,7 @@ Encrypted (AWS-managed key), private, deletion-protected, backups on, PI on, pas
 
 ```hcl
 module "rds" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-rds?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-rds?ref=v1.0.0"
 
   identifier        = "core-pg"
   engine            = "postgres"
@@ -288,7 +288,7 @@ provider "aws" {
 }
 
 module "rds" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-rds?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-rds?ref=v1.0.0"
   #...
   tags = {
     Environment = "prod"
@@ -305,7 +305,7 @@ module "rds" {
 
 ```hcl
 module "rds" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-rds?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-rds?ref=v1.0.0"
 
   identifier            = "orders-mysql"
   engine                = "mysql"
@@ -333,7 +333,7 @@ module "rds" {
 
 ```hcl
 module "rds" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-rds?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-rds?ref=v1.0.0"
 
   identifier             = "pci-pg"
   engine                 = "postgres"
@@ -360,7 +360,7 @@ Static parameters require `apply_method = "pending-reboot"` and an instance rebo
 
 ```hcl
 module "rds" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-rds?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-rds?ref=v1.0.0"
 
   identifier          = "mon-pg"
   engine              = "postgres"
@@ -383,7 +383,7 @@ module "rds" {
 
 ```hcl
 module "rds" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-rds?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-rds?ref=v1.0.0"
 
   identifier             = "mon2-pg"
   engine                 = "postgres"
@@ -392,7 +392,7 @@ module "rds" {
   username               = "dbadmin"
   monitoring_interval    = 60
   create_monitoring_role = false
-  monitoring_role_arn    = module.rds_monitoring_role.arn # from tf-mod-aws-iam-role
+  monitoring_role_arn    = module.rds_monitoring_role.arn # from terraform-aws-iam-role
 
   subnet_ids                = module.vpc.private_subnet_ids
   vpc_security_group_ids    = [module.db_sg.id]
@@ -408,7 +408,7 @@ Keeps this module's IAM blast radius minimal.
 
 ```hcl
 module "rds" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-rds?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-rds?ref=v1.0.0"
 
   identifier        = "reporting-mssql"
   engine            = "sqlserver-se"
@@ -449,7 +449,7 @@ module "rds" {
 
 ```hcl
 module "rds" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-rds?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-rds?ref=v1.0.0"
 
   identifier                          = "iamauth-pg"
   engine                              = "postgres"
@@ -473,7 +473,7 @@ module "rds" {
 
 ```hcl
 module "rds" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-rds?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-rds?ref=v1.0.0"
 
   identifier          = "restored-pg"
   engine              = "postgres"
@@ -494,7 +494,7 @@ module "rds" {
 
 ```hcl
 module "rds_replica" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-rds?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-rds?ref=v1.0.0"
 
   identifier          = "core-pg-replica"
   engine              = "postgres"
@@ -514,7 +514,7 @@ module "rds_replica" {
 
 ```hcl
 module "rds" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-rds?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-rds?ref=v1.0.0"
 
   identifier        = "shared-pg"
   engine            = "postgres"
@@ -538,7 +538,7 @@ module "rds" {
 
 ```hcl
 module "rds" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-rds?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-rds?ref=v1.0.0"
 
   identifier        = "scratch-pg"
   engine            = "postgres"
@@ -565,7 +565,7 @@ module "rds" {
 
 ```hcl
 module "rds" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-rds?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-rds?ref=v1.0.0"
 
   identifier                  = "legacy-pg"
   engine                      = "postgres"
@@ -588,18 +588,18 @@ module "rds" {
 
 ```hcl
 module "vpc" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-vpc?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-vpc?ref=v1.0.0"
   name   = "data-vpc"
   #... subnets across >= 2 AZs
 }
 
 module "kms" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-kms?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-kms?ref=v1.0.0"
   alias  = "alias/rds-core"
 }
 
 module "db_sg" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-security-group?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-security-group?ref=v1.0.0"
   name   = "core-db-sg"
   vpc_id = module.vpc.id
   ingress_rules = {
@@ -608,7 +608,7 @@ module "db_sg" {
 }
 
 module "rds" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-rds?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-rds?ref=v1.0.0"
 
   identifier             = "core-pg"
   engine                 = "postgres"
@@ -628,7 +628,7 @@ module "rds" {
 }
 
 module "rds_proxy" {
-  source                 = "git::https://github.com/microsoftexpert/tf-mod-aws-rds-proxy?ref=v1.0.0"
+  source                 = "git::https://github.com/microsoftexpert/terraform-aws-rds-proxy?ref=v1.0.0"
   name                   = "core-pg-proxy"
   engine_family          = "POSTGRESQL"
   db_instance_identifier = module.rds.id
@@ -638,7 +638,7 @@ module "rds_proxy" {
 }
 
 module "db_dns" {
-  source  = "git::https://github.com/microsoftexpert/tf-mod-aws-route53-zone?ref=v1.0.0"
+  source  = "git::https://github.com/microsoftexpert/terraform-aws-route53-zone?ref=v1.0.0"
   zone_id = module.private_zone.id
   records = {
     db = { name = "db.internal", type = "CNAME", records = [module.rds.address] }
@@ -715,7 +715,7 @@ Every hardened default and the variable that relaxes it:
 | Major-version upgrades blocked | `allow_major_version_upgrade` | `true` (deliberate) |
 | Snapshot tags carried (`copy_tags_to_snapshot = true`) | `copy_tags_to_snapshot` | `false` |
 
-Other principles: single keystone (`aws_db_instance.this`) with role-named satellites; child groups via single-key `for_each` so they can be created or referenced; `map(object)` (never `count`) for parameters, options, and feature roles; Aurora explicitly excluded (use `tf-mod-aws-rds-aurora`); enhanced-monitoring role created only when needed.
+Other principles: single keystone (`aws_db_instance.this`) with role-named satellites; child groups via single-key `for_each` so they can be created or referenced; `map(object)` (never `count`) for parameters, options, and feature roles; Aurora explicitly excluded (use `terraform-aws-rds-aurora`); enhanced-monitoring role created only when needed.
 
 ---
 
@@ -776,7 +776,7 @@ tags_all = { Environment = "prod", DataClass = "PII", Owner = "platform" }
 
 - Terraform Registry — `aws_db_instance`, `aws_db_subnet_group`, `aws_db_parameter_group`, `aws_db_option_group`, `aws_db_instance_role_association` resources.
 - AWS Documentation — *Amazon RDS User Guide* (encryption, Multi-AZ, Enhanced Monitoring, Performance Insights, RDS-managed master passwords, IAM database authentication).
-- Sibling modules — `tf-mod-aws-vpc`, `tf-mod-aws-security-group`, `tf-mod-aws-kms`, `tf-mod-aws-iam-role`, `tf-mod-aws-secrets-manager`, `tf-mod-aws-rds-proxy`, `tf-mod-aws-rds-aurora`, `tf-mod-aws-route53-zone`, `tf-mod-aws-backup`.
+- Sibling modules — `terraform-aws-vpc`, `terraform-aws-security-group`, `terraform-aws-kms`, `terraform-aws-iam-role`, `terraform-aws-secrets-manager`, `terraform-aws-rds-proxy`, `terraform-aws-rds-aurora`, `terraform-aws-route53-zone`, `terraform-aws-backup`.
 
 ---
 

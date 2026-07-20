@@ -1,4 +1,4 @@
-# tf-mod-aws-rds — SCOPE
+# terraform-aws-rds — SCOPE
 
 Composite module for a secure-by-default non-Aurora Amazon RDS database instance
 (MySQL, PostgreSQL, MariaDB, SQL Server, Oracle). It owns the DB instance plus
@@ -25,23 +25,23 @@ The module manages **all** of the following (allow-list):
 
 Referenced by `arn`/`id`, never created here:
 
-- VPC subnets for the subnet group — `subnet_ids` (from `tf-mod-aws-vpc`)
-- Security groups — `vpc_security_group_ids` (from `tf-mod-aws-security-group`)
-- KMS CMK for storage / Performance Insights encryption — `kms_key_arn` (from `tf-mod-aws-kms`)
-- Enhanced-monitoring IAM role (if caller-supplied) — `monitoring_role_arn` (from `tf-mod-aws-iam-role`)
-- Feature role ARNs for `aws_db_instance_role_association` — by `arn` (from `tf-mod-aws-iam-role`)
-- Master-password secret (if managed externally) — Secrets Manager (from `tf-mod-aws-secrets-manager`)
+- VPC subnets for the subnet group — `subnet_ids` (from `terraform-aws-vpc`)
+- Security groups — `vpc_security_group_ids` (from `terraform-aws-security-group`)
+- KMS CMK for storage / Performance Insights encryption — `kms_key_arn` (from `terraform-aws-kms`)
+- Enhanced-monitoring IAM role (if caller-supplied) — `monitoring_role_arn` (from `terraform-aws-iam-role`)
+- Feature role ARNs for `aws_db_instance_role_association` — by `arn` (from `terraform-aws-iam-role`)
+- Master-password secret (if managed externally) — Secrets Manager (from `terraform-aws-secrets-manager`)
 - CloudWatch log groups for exported logs — created implicitly by RDS
 
 ## Consumes
 
 | Input | Type | Source module |
 |---|---|---|
-| `subnet_ids` | `list(string)` | `tf-mod-aws-vpc` |
-| `vpc_security_group_ids` | `list(string)` | `tf-mod-aws-security-group` |
-| `kms_key_arn` | `string` (KMS key ARN) | `tf-mod-aws-kms` |
-| `monitoring_role_arn` | `string` (IAM role ARN, optional) | `tf-mod-aws-iam-role` |
-| `instance_role_associations[*].role_arn` | `string` (IAM role ARN) | `tf-mod-aws-iam-role` |
+| `subnet_ids` | `list(string)` | `terraform-aws-vpc` |
+| `vpc_security_group_ids` | `list(string)` | `terraform-aws-security-group` |
+| `kms_key_arn` | `string` (KMS key ARN) | `terraform-aws-kms` |
+| `monitoring_role_arn` | `string` (IAM role ARN, optional) | `terraform-aws-iam-role` |
+| `instance_role_associations[*].role_arn` | `string` (IAM role ARN) | `terraform-aws-iam-role` |
 
 ## Required IAM permissions
 
@@ -66,7 +66,7 @@ Least-privilege actions the Terraform identity needs:
 - **Service-linked role:** `AWSServiceRoleForRDS` is auto-created on first RDS use (`iam:CreateServiceLinkedRole`).
 - **Enhanced Monitoring role:** if enabled, an IAM role trusting `monitoring.rds.amazonaws.com` with `AmazonRDSEnhancedMonitoringRole` is required; the module can create it or accept `monitoring_role_arn`.
 - **Subnet group:** subnets must span at least two AZs in the target VPC.
-- **CMK (optional):** for storage and Performance Insights encryption, a KMS key must exist (wire `kms_key_arn` from `tf-mod-aws-kms`); its key policy must allow RDS to use it.
+- **CMK (optional):** for storage and Performance Insights encryption, a KMS key must exist (wire `kms_key_arn` from `terraform-aws-kms`); its key policy must allow RDS to use it.
 - **Engine/version availability:** the chosen `engine`/`engine_version`/`instance_class` combination must be offered in the Region; SQL Server / Oracle may require a matching option group and license model.
 - **Quotas:** default soft limit of 40 DB instances per Region (raisable).
 
@@ -77,12 +77,12 @@ Least-privilege actions the Terraform identity needs:
 | `id` | DB instance identifier | references, monitoring |
 | `arn` | DB instance ARN — cross-resource reference type | IAM policies, Backup, Secrets Manager rotation |
 | `identifier` | DB instance identifier | CLI / console references |
-| `endpoint` | Connection endpoint (`host:port`) | application config, `tf-mod-aws-rds-proxy` |
+| `endpoint` | Connection endpoint (`host:port`) | application config, `terraform-aws-rds-proxy` |
 | `address` | DNS hostname of the instance | application config |
 | `port` | DB port | application config |
 | `hosted_zone_id` | Route 53 hosted zone id of the endpoint | alias records |
 | `resource_id` | Region-unique immutable resource id | IAM DB-auth policies |
-| `master_user_secret` | Managed master-password secret ARN (when `manage_master_user_password = true`) | `tf-mod-aws-secrets-manager` consumers |
+| `master_user_secret` | Managed master-password secret ARN (when `manage_master_user_password = true`) | `terraform-aws-secrets-manager` consumers |
 | `db_subnet_group_name` | Subnet group name | sibling DB modules |
 | `parameter_group_name` | Parameter group name | references |
 | `option_group_name` | Option group name | references |
@@ -130,6 +130,6 @@ Least-privilege actions the Terraform identity needs:
   no `monitoring_role_arn` is supplied, keeping the module's blast radius minimal
   and allowing a shared org role.
 - Aurora is deliberately excluded — it is `aws_rds_cluster`, handled by
-  `tf-mod-aws-rds-aurora`. This module targets non-Aurora `aws_db_instance` engines only.
+  `terraform-aws-rds-aurora`. This module targets non-Aurora `aws_db_instance` engines only.
 - Feature-role associations (`aws_db_instance_role_association`) are optional
   `map(object)` keyed by feature name, referenced by `arn`.
